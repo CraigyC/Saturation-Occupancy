@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Saturation Occupancy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sat Occupancy">
+<meta name="theme-color" content="#1d2421">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool at the kerb by a stop line, one hand, eyes on the traffic
+   IDEA a signal head: green to start, one big key per car, red to close the queue
+   COLOUR signal green #0a8a3c, signal red #c62a1f, amber #f29f05, dark signal-head housing
+   TYPE Overpass (highway lettering) throughout
+   LAYOUT one-screen app; phone first, centred 560px column on wider screens */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f2,#111412);--panel:light-dark(#ffffff,#1c201e);--ink:light-dark(#111511,#eef1ec);--mute:light-dark(#5d655d,#9ba59b);--line:light-dark(#d9ddd6,#2e332e);--green:#0a7a36;--green2:light-dark(#0a7a36,#2fa35b);--amber:#f29f05;--red:light-dark(#c62a1f,#ff6b5e);--redbg:#c62a1f;--head:#1d2421}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,-apple-system,sans-serif;overflow-x:clip}
+.screen{min-height:100%;max-width:560px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-size:32px;line-height:1.05;letter-spacing:-.02em;margin:4px 0 0;font-weight:800;overflow-wrap:anywhere}
+h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grow{flex:1}
+label{font-weight:600}
+input[type=text],select{font:inherit;font-size:18px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+select{appearance:none;-webkit-appearance:none;font-weight:800;font-size:22px;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
+input:focus,select:focus{outline:2px solid var(--green2);outline-offset:1px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:inherit;font-weight:600;font-size:15px;border:0;border-radius:8px;padding:8px 4px;background:none;color:var(--ink);min-height:40px}
+.seg button[aria-pressed=true]{background:var(--green2);color:#fff}
+.btn{font:inherit;font-weight:800;font-size:18px;border:0;border-radius:14px;padding:14px 16px;min-height:52px;background:var(--green);color:#fff;cursor:pointer;width:100%}
+.btn:active{filter:brightness(.9)}
+.btn:disabled{opacity:.4}
+.btn.ghost{background:var(--panel);color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:none;color:var(--red);border:2px solid var(--red)}
+.btn.small{font-size:15px;min-height:44px;padding:10px 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.mute{color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin:0}
+.err{color:var(--red);font-size:14px;margin:6px 0 0}
+.link{background:none;border:0;color:var(--green2);font:inherit;font-weight:800;padding:8px 0;cursor:pointer;text-align:left}
+.x{background:none;border:0;color:var(--red);font:inherit;font-weight:600;padding:8px;cursor:pointer;min-height:44px}
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .t{font-weight:800;overflow-wrap:anywhere}
+.samp .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.samp .d{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 10px}
+.stat b{display:block;font-size:clamp(22px,6.5vw,30px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute);font-weight:600}
+.stat.hi{background:var(--green);border-color:var(--green);color:#fff}.stat.hi span{color:#d5f0de}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--mute)}
+th:first-child,td:first-child{text-align:left}
+tr[data-pl]{cursor:pointer}
+tr.sel td{font-weight:800;color:var(--green2)}
+/* capture */
+#capture{height:100%;min-height:0}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.count{font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.clock{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;text-align:right}
+.tag{font-size:13px;color:var(--mute);font-weight:600}
+.msg{font-size:15px;color:var(--mute);text-align:center;min-height:22px}
+.key{border:0;color:#fff;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .06s;font:inherit;cursor:pointer;padding:16px}
+.key.down{transform:scale(.98);filter:brightness(.9)}
+.key .big{font-size:clamp(40px,13vw,64px);font-weight:800;letter-spacing:-.02em;line-height:1;text-align:center}
+.key .sub{font-size:18px;font-weight:600;text-align:center;line-height:1.25}
+#greenKey{flex:1;min-height:300px;background:radial-gradient(circle at 50% 40%,#2fd36b 0,#0a8a3c 55%,#066a2c 100%)}
+#keys{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+#carKey{flex:3;min-height:220px;background:linear-gradient(160deg,#ffb52e,#e58600)}
+#lastKey{flex:1;min-height:100px;background:linear-gradient(160deg,#e0463a,#a8201a)}
+#lastKey .big{font-size:clamp(30px,9vw,44px)}
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10}
+.sheet{background:var(--panel);border-radius:20px;padding:18px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.sheet h3{margin:0;font-size:22px}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:800;z-index:20}
+textarea{width:100%;font:13px/1.4 ui-monospace,monospace;min-height:160px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+dl.kv{display:grid;grid-template-columns:auto auto;gap:4px 16px;margin:0;font-variant-numeric:tabular-nums}
+dl.kv dt{color:var(--mute)}dl.kv dd{margin:0;text-align:right;font-weight:800}
+</style>
+</head>
+<body>
+<!-- HOME -->
+<section id="home" class="screen">
+  <h1>Saturation Occupancy</h1>
+  <div class="panel">
+    <h2>New project</h2>
+    <label for="siteName">Site name</label>
+    <input id="siteName" type="text" placeholder="e.g. A38 / Mill Lane" style="margin-top:6px" autocomplete="off">
+    <p class="err" id="siteErr" hidden></p>
+    <button class="btn" id="create" style="margin-top:12px">Create project</button>
+  </div>
+  <div class="panel">
+    <h2>Saved projects</h2>
+    <ul class="list" id="projList"></ul>
+  </div>
+  <p class="note">At start of green, tap the green button. Then tap once as the back of each car crosses the stop line, and use LAST CAR for the final car in the queue. The first three cars are left out of the saturation figure, and each sample needs at least six cars.</p>
+</section>
+
+<!-- PROJECT -->
+<section id="project" class="screen" hidden>
+  <div class="row"><button class="link" id="projBack">‹ Projects</button></div>
+  <div>
+    <label for="projName" class="tag">Site name</label>
+    <input id="projName" type="text" style="margin-top:4px;font-weight:800;font-size:22px" autocomplete="off">
+  </div>
+  <div class="grid2">
+    <div><label for="phase" class="tag">Phase</label><select id="phase" style="margin-top:4px"></select></div>
+    <div><label for="lane" class="tag">Lane</label><select id="lane" style="margin-top:4px"></select></div>
+  </div>
+  <button class="btn" id="newSample" style="min-height:64px;font-size:20px">Take a sample</button>
+  <div class="panel">
+    <h2>Show saturation as</h2>
+    <div class="seg" id="unit"><button data-v="vps">veh / s</button><button data-v="spv">s / veh</button><button data-v="vph">veh / h</button></div>
+  </div>
+  <div class="panel">
+    <h2 id="plHead">Phase A, lane 1</h2>
+    <div class="stats" id="stats"></div>
+    <p class="note" style="margin-top:10px" id="statsNote"></p>
+  </div>
+  <div class="panel">
+    <h2>Samples</h2>
+    <ul class="list samp" id="sampList"></ul>
+  </div>
+  <div class="panel" id="allBox">
+    <h2>All phases and lanes</h2>
+    <div class="scroll"><table><thead><tr><th>Phase / lane</th><th>Samples</th><th id="allUnit">veh/h</th><th>Lost (s)</th></tr></thead><tbody id="allRows"></tbody></table></div>
+  </div>
+  <div class="grid2">
+    <button class="btn" id="send">Send</button>
+    <button class="btn ghost" id="csv">Download CSV</button>
+  </div>
+  <button class="btn ghost small" id="copy">Copy results</button>
+</section>
+
+<!-- CAPTURE -->
+<section id="capture" class="screen" hidden>
+  <div class="top">
+    <div><div class="tag" id="capPL">Phase A · Lane 1</div><div class="count" id="capCount">0</div><div class="tag">cars</div></div>
+    <div><div class="tag" style="text-align:right">Since green</div><div class="clock" id="capClock">–</div></div>
+  </div>
+  <div class="msg" id="capMsg">Waiting for green</div>
+  <button class="key" id="greenKey" aria-label="Start of green">
+    <span class="big">START OF GREEN</span>
+    <span class="sub">Tap the moment<br>the signal turns green</span>
+  </button>
+  <div id="keys" hidden>
+    <button class="key" id="carKey" aria-label="Car crossed">
+      <span class="big">CAR</span>
+      <span class="sub">Tap as the back of each car<br>crosses the stop line</span>
+    </button>
+    <button class="key" id="lastKey" aria-label="Last car in queue">
+      <span class="big">LAST CAR</span>
+      <span class="sub">Back of the last queued car</span>
+    </button>
+  </div>
+  <div class="grid2">
+    <button class="btn danger small" id="undo">Undo last car</button>
+    <button class="btn ghost small" id="cancel">Cancel sample</button>
+  </div>
+</section>
+
+<div id="modal"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fdt = t => new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const ftime = t => new Date(t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const f2 = n => n.toFixed(2), f1 = n => n.toFixed(1);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+const IGNORE = 3, MIN_CARS = 6;
+const PHASES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const LANES = Array.from({length:12}, (_,i) => i + 1);
+const UNITS = {
+  vps: {label:'veh/s', fmt: h => (1/h).toFixed(3), name:'Saturation flow'},
+  spv: {label:'s/veh', fmt: h => h.toFixed(2), name:'Saturation headway'},
+  vph: {label:'veh/h', fmt: h => String(Math.round(3600/h)), name:'Saturation flow'}
+};
+
+let settings = store.get('so.settings', {unit:'vph'});
+let projects = store.get('so.projects', []);
+let proj = null;                    // the open project
+let cap = null;                     // capture in progress {phase,lane,wall,perf,taps:[s]}
+const saveAll = () => store.set('so.projects', projects);
+const saveSettings = () => store.set('so.settings', settings);
+
+function show(id){ for (const s of ['home','project','capture']) $(s).hidden = s !== id; window.scrollTo(0,0); }
+function toast(t){ const d = document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),1500); }
+function buzz(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+function ask(title, body, buttons, html){
+  const m = $('modal');
+  m.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${html || (body ? `<p class="note">${esc(body)}</p>` : '')}${buttons.map((b,i)=>`<button class="btn ${b.cls||''}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></div>`;
+  m.querySelectorAll('[data-i]').forEach(el => el.onclick = () => { m.innerHTML=''; const fn = buttons[+el.dataset.i].fn; fn && fn(); });
+}
+
+/* ---------- maths ----------
+   taps = seconds from start of green to the back of each car crossing the stop line.
+   Cars 1-3 are left out: the saturated period runs from car 3 to the last car,
+   so headway h = (t_last - t_3) / (n - 3).
+   Clear time if every car (all n, including the first three) moved at h: n × h.
+   Start-up lost time = actual clear time (t_last) - n × h. */
+function calc(s){
+  const n = s.taps.length; if (n < MIN_CARS) return null;
+  const sat = s.taps[n-1] - s.taps[IGNORE-1], satN = n - IGNORE, h = sat / satN;
+  const actual = s.taps[n-1], ideal = n * h;
+  return {n, satN, sat, h, actual, ideal, lost: actual - ideal};
+}
+// Average for a phase/lane: pooled headway (total saturated time / total saturated cars),
+// so longer queues count for more. Lost time is the mean across samples.
+function group(samples){
+  const cs = samples.map(calc).filter(Boolean);
+  if (!cs.length) return null;
+  const sat = cs.reduce((a,c)=>a+c.sat,0), satN = cs.reduce((a,c)=>a+c.satN,0);
+  return {k: cs.length, cars: cs.reduce((a,c)=>a+c.n,0), h: sat/satN, lost: cs.reduce((a,c)=>a+c.lost,0)/cs.length};
+}
+const rate = h => `${UNITS[settings.unit].fmt(h)} ${UNITS[settings.unit].label}`;
+const plKey = (p,l) => `${p}|${l}`;
+const plName = (p,l) => `Phase ${p}, lane ${l}`;
+
+/* ---------- home ---------- */
+function renderHome(){
+  projects = store.get('so.projects', []);
+  $('projList').innerHTML = projects.length ? projects.map(p => {
+    const n = p.samples.length;
+    return `<li><div class="grow"><button class="link t" data-open="${esc(p.id)}">${esc(p.site)}</button><div class="note">${n} sample${n===1?'':'s'} · updated ${esc(fdt(p.updated))}</div></div><button class="x" data-del="${esc(p.id)}">Delete</button></li>`;
+  }).join('') : '<li class="mute">No saved projects yet.</li>';
+  $('projList').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openProject(b.dataset.open));
+  $('projList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const p = projects.find(x => x.id === b.dataset.del);
+    ask('Delete project?', `${p.site} and its ${p.samples.length} samples will be lost.`, [
+      {label:'Delete', cls:'danger', fn:()=>{ projects = projects.filter(x => x.id !== p.id); saveAll(); renderHome(); }},
+      {label:'Cancel', cls:'ghost'}]);
+  });
+}
+const siteTaken = (name, exceptId) => projects.some(p => p.id !== exceptId && p.site.trim().toLowerCase() === name.trim().toLowerCase());
+$('create').onclick = () => {
+  const name = $('siteName').value.trim();
+  const err = !name ? 'Enter a site name.' : siteTaken(name) ? 'A project with this site name already exists. Open it from the list below.' : '';
+  $('siteErr').textContent = err; $('siteErr').hidden = !err;
+  if (err) return;
+  const p = {id: uid(), site: name, created: Date.now(), updated: Date.now(), samples: [], phase:'A', lane:1};
+  projects.unshift(p); saveAll(); $('siteName').value = '';
+  openProject(p.id);
+};
+$('siteName').onkeydown = e => { if (e.key === 'Enter') $('create').click(); };
+$('siteName').oninput = () => $('siteErr').hidden = true;
+
+/* ---------- project ---------- */
+$('phase').innerHTML = PHASES.map(p => `<option>${p}</option>`).join('');
+$('lane').innerHTML = LANES.map(l => `<option>${l}</option>`).join('');
+function persistProj(){ proj.updated = Date.now(); const i = projects.findIndex(p => p.id === proj.id); if (i >= 0) projects[i] = proj; else projects.unshift(proj); saveAll(); }
+function openProject(id){
+  proj = projects.find(p => p.id === id); if (!proj) return;
+  $('projName').value = proj.site;
+  $('phase').value = proj.phase || 'A'; $('lane').value = proj.lane || 1;
+  renderProject(); show('project');
+}
+$('phase').onchange = $('lane').onchange = () => { proj.phase = $('phase').value; proj.lane = +$('lane').value; persistProj(); renderProject(); };
+$('projName').onchange = () => {
+  const n = $('projName').value.trim();
+  if (!n || siteTaken(n, proj.id)){ toast(!n ? 'Site name needed' : 'Name already used'); $('projName').value = proj.site; return; }
+  proj.site = n; persistProj();
+};
+$('projBack').onclick = () => { renderHome(); show('home'); };
+$('newSample').onclick = () => startCapture();
+const unitSeg = $('unit');
+function paintUnit(){ unitSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === settings.unit)); }
+unitSeg.querySelectorAll('button').forEach(b => b.onclick = () => { settings.unit = b.dataset.v; saveSettings(); paintUnit(); renderProject(); });
+
+function renderProject(){
+  paintUnit();
+  const p = proj.phase, l = proj.lane, u = UNITS[settings.unit];
+  const samples = proj.samples.filter(s => s.phase === p && s.lane === l);
+  const g = group(samples);
+  $('plHead').textContent = plName(p,l);
+  $('stats').innerHTML = g ? [
+    [settings.unit === 'spv' ? 'Avg headway' : 'Avg sat flow', u.fmt(g.h), u.label, 'hi'],
+    ['Start-up lost time', f1(g.lost), 'seconds', 'hi'],
+    ['Samples', g.k, `${g.cars} cars`]
+  ].map(([lab,v,un,k]) => `<div class="stat ${k||''}"><span>${lab}</span><b>${v}</b><span>${un}</span></div>`).join('')
+    : `<p class="note" style="grid-column:1/-1">No samples for this phase and lane yet.</p>`;
+  $('statsNote').textContent = g ? `Average headway ${f2(g.h)} s/veh = ${UNITS.vph.fmt(g.h)} veh/h. Cars 1–${IGNORE} of each sample are left out of the saturation figure; lost time includes them.` : '';
+  // sample list, newest first
+  const rows = samples.map((s,i) => ({s, i, c: calc(s)})).reverse();
+  $('sampList').innerHTML = rows.length ? rows.map(({s,i,c}) => `<li>
+      <div class="grow"><button class="link t" data-info="${esc(s.id)}" style="padding:0">Sample ${i+1}</button>
+        <div class="d">${esc(ftime(s.wall))} · ${c.n} cars · lost ${f1(c.lost)} s</div></div>
+      <div class="v">${rate(c.h)}</div>
+      <button class="x" data-del="${esc(s.id)}" aria-label="Delete sample ${i+1}">Delete</button></li>`).join('')
+    : '<li class="mute">Tap “Take a sample” at the next red.</li>';
+  $('sampList').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const idx = samples.findIndex(s => s.id === b.dataset.del);
+    ask(`Delete sample ${idx+1}?`, `${plName(p,l)} · ${rate(calc(samples[idx]).h)}`, [
+      {label:'Delete', cls:'danger', fn:()=>{ proj.samples = proj.samples.filter(s => s.id !== b.dataset.del); persistProj(); renderProject(); }},
+      {label:'Cancel', cls:'ghost'}]);
+  });
+  $('sampList').querySelectorAll('[data-info]').forEach(b => b.onclick = () => {
+    const idx = samples.findIndex(s => s.id === b.dataset.info);
+    sampleSheet(`Sample ${idx+1}`, samples[idx], [{label:'Close', cls:'ghost'}]);
+  });
+  // all phase/lane summary
+  const keys = [...new Set(proj.samples.map(s => plKey(s.phase, s.lane)))].sort((a,b) => { const [pa,la] = a.split('|'), [pb,lb] = b.split('|'); return pa.localeCompare(pb) || la - lb; });
+  $('allBox').hidden = !keys.length;
+  $('allUnit').textContent = u.label;
+  $('allRows').innerHTML = keys.map(k => { const [kp, kl] = k.split('|'); const gg = group(proj.samples.filter(s => s.phase === kp && s.lane === +kl));
+    return `<tr data-pl="${esc(k)}" class="${kp === p && +kl === l ? 'sel' : ''}"><td>${kp} / ${kl}</td><td>${gg.k}</td><td>${u.fmt(gg.h)}</td><td>${f1(gg.lost)}</td></tr>`; }).join('');
+  $('allRows').querySelectorAll('[data-pl]').forEach(tr => tr.onclick = () => { const [kp, kl] = tr.dataset.pl.split('|'); proj.phase = kp; proj.lane = +kl; $('phase').value = kp; $('lane').value = kl; persistProj(); renderProject(); });
+  $('send').disabled = $('csv').disabled = $('copy').disabled = !proj.samples.length;
+}
+function sampleSheet(title, s, buttons){
+  const c = calc(s);
+  const html = `<p class="note">${esc(plName(s.phase, s.lane))} · green at ${esc(ftime(s.wall))}</p>
+    <dl class="kv">
+      <dt>Cars</dt><dd>${c.n}</dd>
+      <dt>Saturated cars (${IGNORE+1}–${c.n})</dt><dd>${c.satN}</dd>
+      <dt>Saturation headway</dt><dd>${f2(c.h)} s/veh</dd>
+      <dt>Saturation flow</dt><dd>${UNITS.vps.fmt(c.h)} veh/s</dd>
+      <dt></dt><dd>${UNITS.vph.fmt(c.h)} veh/h</dd>
+      <dt>Actual time to clear</dt><dd>${f2(c.actual)} s</dd>
+      <dt>Time at saturation (${c.n} × ${f2(c.h)})</dt><dd>${f2(c.ideal)} s</dd>
+      <dt>Start-up lost time</dt><dd>${f2(c.lost)} s</dd>
+    </dl>
+    <p class="note">Car times from green (s): ${s.taps.map(f2).join(', ')}</p>`;
+  ask(title, '', buttons, html);
+}
+
+/* ---------- capture ---------- */
+let wakeLock = null, clockTimer = null;
+async function keepAwake(){ try{ wakeLock = await navigator.wakeLock?.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if (!$('capture').hidden && document.visibilityState === 'visible') keepAwake(); });
+
+function startCapture(){
+  cap = {phase: proj.phase, lane: proj.lane, wall: null, perf: null, taps: []};
+  $('capPL').textContent = `Phase ${cap.phase} · Lane ${cap.lane}`;
+  capMsg('Waiting for green');
+  paintCapture(); show('capture'); keepAwake();
+}
+function capMsg(t){ $('capMsg').textContent = t; }
+function paintCapture(){
+  const green = cap.perf !== null, n = cap.taps.length;
+  $('greenKey').hidden = green; $('keys').hidden = !green;
+  $('capCount').textContent = n;
+  $('undo').disabled = !n;
+  clearInterval(clockTimer);
+  if (green) clockTimer = setInterval(() => { $('capClock').textContent = f1((performance.now() - cap.perf)/1000); }, 100);
+  else $('capClock').textContent = '–';
+}
+function onGreen(){
+  if (cap.perf !== null) return;
+  cap.perf = performance.now(); cap.wall = Date.now();
+  capMsg(`Green. Car 1 next (${MIN_CARS} minimum)`); buzz(40); paintCapture();
+}
+function onCar(last){
+  if (cap.perf === null) return;
+  const t = (performance.now() - cap.perf) / 1000;
+  const prev = cap.taps.length ? cap.taps[cap.taps.length-1] : 0;
+  if (t - prev < 0.25) return;           // accidental double tap or carry-over from the green tap
+  cap.taps.push(t); buzz(last ? [40,40,40] : 25);
+  const n = cap.taps.length;
+  if (last) return finishCapture();
+  capMsg(n < IGNORE ? `Car ${n} at ${f2(t)} s (not counted)` : n === IGNORE ? `Car ${n} at ${f2(t)} s · counting starts here` : `Car ${n} at ${f2(t)} s${n < MIN_CARS ? ` · ${MIN_CARS - n} more needed` : ''}`);
+  paintCapture();
+}
+function finishCapture(){
+  clearInterval(clockTimer);
+  const n = cap.taps.length;
+  if (n < MIN_CARS){
+    ask(`Only ${n} car${n===1?'':'s'}`, `At least ${MIN_CARS} cars are needed for a saturation figure, so this sample can't be used.`, [
+      {label:'Undo — the queue is still moving', fn:()=>{ cap.taps.pop(); capMsg('Last car undone'); paintCapture(); }},
+      {label:'Discard sample', cls:'danger', fn: leaveCapture}]);
+    return;
+  }
+  const s = {id: uid(), phase: cap.phase, lane: cap.lane, wall: cap.wall, taps: cap.taps.map(t => Math.round(t*1000)/1000)};
+  proj.samples.push(s); persistProj();
+  const idx = proj.samples.filter(x => x.phase === s.phase && x.lane === s.lane).length;
+  sampleSheet(`Sample ${idx} saved · ${rate(calc(s).h)}`, s, [
+    {label:'Next sample', fn: startCapture},
+    {label:'Done', cls:'ghost', fn: leaveCapture}]);
+}
+function leaveCapture(){
+  clearInterval(clockTimer); cap = null;
+  try{ wakeLock && wakeLock.release(); }catch(e){} wakeLock = null;
+  renderProject(); show('project');
+}
+function bindKey(el, fn){
+  // Fire on touch-down, not release, for accurate timing.
+  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.add('down'); fn(); });
+  for (const ev of ['pointerup','pointercancel','pointerleave']) el.addEventListener(ev, () => el.classList.remove('down'));
+  el.addEventListener('click', e => { if (e.detail === 0) fn(); }); // keyboard / assistive activation
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+bindKey($('greenKey'), onGreen);
+bindKey($('carKey'), () => onCar(false));
+bindKey($('lastKey'), () => onCar(true));
+$('undo').onclick = () => { if (cap.taps.length){ cap.taps.pop(); capMsg(`Car ${cap.taps.length + 1} undone`); buzz(80); paintCapture(); } };
+$('cancel').onclick = () => {
+  if (cap.perf === null) return leaveCapture();
+  ask('Cancel this sample?', `${cap.taps.length} car${cap.taps.length===1?'':'s'} recorded so far will be discarded.`, [
+    {label:'Discard sample', cls:'danger', fn: leaveCapture},
+    {label:'Keep recording', cls:'ghost', fn: paintCapture}]);
+};
+
+/* ---------- export ---------- */
+function groups(){
+  const m = new Map();
+  for (const s of proj.samples){ const k = plKey(s.phase, s.lane); if (!m.has(k)) m.set(k, []); m.get(k).push(s); }
+  return [...m.entries()].sort(([a],[b]) => { const [pa,la] = a.split('|'), [pb,lb] = b.split('|'); return pa.localeCompare(pb) || la - lb; })
+    .map(([k, ss]) => { const [p, l] = k.split('|'); return {p, l:+l, ss, g: group(ss)}; });
+}
+function summary(){
+  const L = [`${proj.site} — saturation survey`, `Exported ${fdt(Date.now())}`, `First ${IGNORE} cars of each sample excluded from saturation; lost time includes them.`, ''];
+  for (const {p, l, ss, g} of groups()){
+    L.push(`${plName(p,l)}: ${g.k} samples, ${g.cars} cars`);
+    L.push(`  Saturation: ${f2(g.h)} s/veh = ${UNITS.vps.fmt(g.h)} veh/s = ${UNITS.vph.fmt(g.h)} veh/h`);
+    L.push(`  Average start-up lost time: ${f1(g.lost)} s`);
+    ss.forEach((s,i) => { const c = calc(s); L.push(`  ${i+1}. ${ftime(s.wall)}  ${c.n} cars  ${f2(c.h)} s/veh  ${UNITS.vph.fmt(c.h)} veh/h  lost ${f2(c.lost)} s`); });
+    L.push('');
+  }
+  return L.join('\n');
+}
+function csv(){
+  const q = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g,'""')}"` : v;
+  const rows = [['Site', proj.site], ['Exported', fdt(Date.now())], ['Cars excluded from saturation', IGNORE], [],
+    ['Phase','Lane','Samples','Cars','Sat headway (s/veh)','Sat flow (veh/s)','Sat flow (veh/h)','Avg start-up lost time (s)']];
+  const gs = groups();
+  for (const {p,l,g} of gs) rows.push([p, l, g.k, g.cars, f2(g.h), UNITS.vps.fmt(g.h), UNITS.vph.fmt(g.h), f2(g.lost)]);
+  const maxN = Math.max(...proj.samples.map(s => s.taps.length));
+  rows.push([], ['Phase','Lane','Sample','Green at','Cars','Sat headway (s/veh)','Sat flow (veh/s)','Sat flow (veh/h)','Actual clear time (s)','Clear time at saturation (s)','Start-up lost time (s)', ...Array.from({length:maxN}, (_,i) => `Car ${i+1} (s)`)]);
+  for (const {p,l,ss} of gs) ss.forEach((s,i) => { const c = calc(s);
+    rows.push([p, l, i+1, ftime(s.wall), c.n, f2(c.h), UNITS.vps.fmt(c.h), UNITS.vph.fmt(c.h), f2(c.actual), f2(c.ideal), f2(c.lost), ...s.taps.map(f2)]); });
+  return rows.map(r => r.map(c => q(String(c))).join(',')).join('\n') + '\n';
+}
+const fileName = () => (proj.site.replace(/[\/\\?%*|"<>:]/g,'-').trim() || 'Saturation survey') + '.csv';
+$('send').onclick = async () => {
+  const file = new File([csv()], fileName(), {type:'text/csv'});
+  try{
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({title: proj.site, text: summary(), files:[file]}); return; }
+    if (navigator.share) { await navigator.share({title: proj.site, text: summary()}); return; }
+  }catch(e){ if (e.name === 'AbortError') return; }
+  showText();
+};
+function showText(){
+  $('modal').innerHTML = `<div class="scrim"><div class="sheet"><h3>Results</h3><p class="note">Sharing isn't available here. Copy this text into an email or message.</p><textarea readonly id="txt"></textarea><button class="btn" id="mCopy">Copy</button><button class="btn ghost" id="mClose">Close</button></div></div>`;
+  $('txt').value = summary();
+  $('mCopy').onclick = copy; $('mClose').onclick = () => $('modal').innerHTML = '';
+}
+async function copy(){ try{ await navigator.clipboard.writeText(summary()); toast('Copied'); }catch(e){ showText(); } }
+$('copy').onclick = copy;
+$('csv').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv()], {type:'text/csv'})); a.download = fileName();
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+
+/* ---------- boot ---------- */
+renderHome();
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
