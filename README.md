@@ -34,14 +34,21 @@ For each sample, `t₁ … tₙ` are the times from start of green to the back o
 each car crossing the stop line.
 
 - The first 3 cars are left out, and a sample needs at least 6 cars.
-- Saturation headway `h = (tₙ − t₃) / (n − 3)` seconds per vehicle.
+- Saturated time runs from the back of car 3 (third CAR tap) to the back of the
+  last car (LAST CAR tap): `tₙ − t₃`.
+- Sample headway `h = (tₙ − t₃) / (n − 3)` seconds per vehicle.
   Saturation flow is `1/h` veh/s, or `3600/h` veh/h.
-- Clear time at saturation, including the first 3 cars: `n × h`.
-- Start-up lost time = actual clear time `tₙ` − `n × h`.
 
-The average for a phase and lane pools the samples: total saturated time divided
-by total saturated cars, so longer queues count for more. The average lost time
-is the mean of the samples' lost times.
+For each phase and lane:
+
+- **Average headway** `H` pools the samples: total saturated time ÷ total
+  saturated cars, so longer queues count for more.
+- For each sample, the time the cars should have taken to clear, including the
+  first 3 cars, is `n × H`, and **start-up lost time** = `tₙ − n × H`.
+- **Average start-up lost time** is the mean of the samples' lost times.
+
+Because `H` changes as samples are added or deleted, each sample's lost time is
+recalculated too.
 
 ## Installing on an iPhone
 
